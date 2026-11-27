@@ -1937,15 +1937,6 @@ func (e *Endpoint) metadataResolver(ctx context.Context,
 
 	e.SetPod(pod)
 	e.SetK8sMetadata(k8sMetadata.NamedPorts)
-	e.UpdateNoTrackRules(func() string {
-		value, _ := annotation.Get(pod, annotation.NoTrack, annotation.NoTrackAlias)
-		return value
-	}())
-	e.UpdateBandwidthPolicy(
-		pod.Annotations[bandwidth.EgressBandwidth],
-		pod.Annotations[bandwidth.IngressBandwidth],
-		pod.Annotations[bandwidth.Priority],
-	)
 	if tid, ok := pod.Annotations[annotation.FIBTableID]; option.Config.EnableFibTableIDAnnotation && ok {
 		if tidInt, err := strconv.ParseUint(tid, 10, 32); err == nil {
 			e.SetRTInfo(uint32(tidInt), endpoint.RTInfoFIB)
@@ -1975,6 +1966,17 @@ func (e *Endpoint) metadataResolver(ctx context.Context,
 		source = labels.LabelSourceAny
 	}
 	regenTriggered = e.UpdateLabels(ctx, source, controllerBaseLabels, k8sMetadata.InfoLabels, blocking)
+
+	// Run after UpdateLabels so queued policy updates do not delay label application.
+	e.UpdateNoTrackRules(func() string {
+		value, _ := annotation.Get(pod, annotation.NoTrack, annotation.NoTrackAlias)
+		return value
+	}())
+	e.UpdateBandwidthPolicy(
+		pod.Annotations[bandwidth.EgressBandwidth],
+		pod.Annotations[bandwidth.IngressBandwidth],
+		pod.Annotations[bandwidth.Priority],
+	)
 
 	// If SIP setting changed but UpdateLabels did not trigger regeneration (e.g., during
 	// endpoint restore or when identity labels are unchanged), we must explicitly trigger
