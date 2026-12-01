@@ -40,14 +40,14 @@ import (
 
 var settings = cli.New()
 
-// Merge maps recursively merges the values of b into a copy of a, preferring the values from b
-func mergeMaps(a, b map[string]any) map[string]any {
+// MergeMaps recursively merges the values of b into a copy of a, preferring the values from b.
+func MergeMaps(a, b map[string]any) map[string]any {
 	out := maps.Clone(a)
 	for k, v := range b {
 		if v, ok := v.(map[string]any); ok {
 			if bv, ok := out[k]; ok {
 				if bv, ok := bv.(map[string]any); ok {
-					out[k] = mergeMaps(bv, v)
+					out[k] = MergeMaps(bv, v)
 					continue
 				}
 			}
@@ -170,7 +170,7 @@ func MergeVals(
 	}
 
 	// User-defined helm options will overwrite the default cilium-cli helm options
-	return mergeMaps(helmValues, userVals), nil
+	return MergeMaps(helmValues, userVals), nil
 }
 
 // ParseVals takes a slice of Helm values of the form

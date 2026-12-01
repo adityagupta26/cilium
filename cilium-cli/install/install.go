@@ -204,7 +204,7 @@ func (k *K8sInstaller) listVersions() error {
 	return err
 }
 
-func (k *K8sInstaller) preinstall(ctx context.Context) error {
+func (k *K8sInstaller) preinstall(ctx context.Context, baseValues map[string]any) error {
 	// TODO (ajs): Note that we have our own implementation of helm MergeValues at internal/helm/MergeValues, used
 	//  e.g. in hubble.go. Does using the upstream HelmOpts.MergeValues here create inconsistencies with which
 	//  parameters take precedence? Test and determine which we should use here for expected behavior.
@@ -212,6 +212,9 @@ func (k *K8sInstaller) preinstall(ctx context.Context) error {
 	helmValues, err := k.params.HelmOpts.MergeValues(getter.All(cli.New()))
 	if err != nil {
 		return err
+	}
+	if len(baseValues) > 0 {
+		helmValues = helm.MergeMaps(baseValues, helmValues)
 	}
 
 	if err := k.autodetectAndValidate(ctx, helmValues); err != nil {
@@ -266,7 +269,7 @@ func (k *K8sInstaller) InstallWithHelm(ctx context.Context, k8sClient *k8s.Clien
 	if k.params.ListVersions {
 		return k.listVersions()
 	}
-	if err := k.preinstall(ctx); err != nil {
+	if err := k.preinstall(ctx, nil); err != nil {
 		return err
 	}
 	vals, err := k.getHelmValues()

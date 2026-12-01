@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 
+	"helm.sh/helm/v4/pkg/action"
 	"helm.sh/helm/v4/pkg/cli"
 	"helm.sh/helm/v4/pkg/getter"
 	"helm.sh/helm/v4/pkg/release"
@@ -24,7 +25,17 @@ func (k *K8sInstaller) UpgradeWithHelm(ctx context.Context, k8sClient *k8s.Clien
 	if k.params.ListVersions {
 		return k.listVersions()
 	}
-	if err := k.preinstall(ctx); err != nil {
+	var prevVals map[string]any
+	if !k.params.HelmResetValues && (k.params.HelmReuseValues || k.params.HelmResetThenReuseValues) &&
+		k8sClient != nil && k8sClient.HelmActionConfig != nil {
+		getValsClient := action.NewGetValues(k8sClient.HelmActionConfig)
+		var err error
+		prevVals, err = getValsClient.Run(k.params.HelmReleaseName)
+		if err != nil {
+			k.Log("⚠️  Unable to retrieve existing Helm values for release %s: %s", k.params.HelmReleaseName, err)
+		}
+	}
+	if err := k.preinstall(ctx, prevVals); err != nil {
 		return err
 	}
 
